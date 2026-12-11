@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -36,6 +36,7 @@ const SORT_OPTIONS = [
 ]
 
 const SORT_STORAGE_KEY = 'ibra_orders_sort'
+const ORDERS_LIST_URL_KEY = 'ibra_orders_list_params'
 
 type SortState = { sortBy: OrderSortBy; sortOrder: OrderSortOrder }
 
@@ -294,12 +295,39 @@ function SortableOrderCard({ order }: { order: Order }) {
 }
 
 export default function OrdersPage() {
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('in_progress')
-  const [clientId, setClientId] = useState<number | undefined>(undefined)
-  const [managerId, setManagerId] = useState<number | undefined>(undefined)
-  const [calculatedFilter, setCalculatedFilter] = useState<CalculatedFilter>('all')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  // Фильтры и страница живут в адресной строке: «Назад» из заказа и открытие
+  // в новой вкладке возвращают тот же список, а не сбрасывают его.
+  const [params, setParams] = useSearchParams()
+  const rawStatus = params.get('status')
+  const statusFilter: OrderStatus | 'all' =
+    rawStatus && STATUS_CHIPS.some((c) => c.key === rawStatus) ? (rawStatus as OrderStatus | 'all') : 'in_progress'
+  const clientId = Number(params.get('client')) || undefined
+  const managerId = Number(params.get('manager')) || undefined
+  const rawCalc = params.get('calc')
+  const calculatedFilter: CalculatedFilter = CALCULATED_OPTIONS.some((o) => o.value === rawCalc) ? (rawCalc as CalculatedFilter) : 'all'
+  const search = params.get('q') ?? ''
+  const page = Math.max(1, Number(params.get('page')) || 1)
+
+  /** Меняет один параметр списка; любое изменение фильтра возвращает на 1-ю страницу. */
+  function setParam(key: string, value: string | undefined, keepPage = false) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        if (!keepPage) next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }
+  const setPage = (fn: (p: number) => number) => setParam('page', String(fn(page)), true)
+
+  // Запоминаем адрес списка — кнопка «← Назад к заказам» в заказе вернёт к нему.
+  useEffect(() => {
+    sessionStorage.setItem(ORDERS_LIST_URL_KEY, params.toString())
+  }, [params])
+
   const [showCreate, setShowCreate] = useState(false)
   const [sort, setSort] = useState<SortState>(readSortFromStorage)
   const pageSize = 12
@@ -339,13 +367,11 @@ export default function OrdersPage() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 500, tolerance: 8 } }))
 
   function selectStatus(key: OrderStatus | 'all') {
-    setStatusFilter(key)
-    setPage(1)
+    setParam('status', key === 'in_progress' ? undefined : key)
   }
 
   function selectSearch(v: string) {
-    setSearch(v)
-    setPage(1)
+    setParam('q', v || undefined)
   }
 
   function selectSort(value: string) {
@@ -353,7 +379,7 @@ export default function OrdersPage() {
     const next = { sortBy, sortOrder }
     setSort(next)
     localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify(next))
-    setPage(1)
+    setParam('page', undefined)
   }
 
   async function handleDragEnd(event: DragEndEvent) {
@@ -403,7 +429,7 @@ export default function OrdersPage() {
 
         <select
           value={clientId ?? ''}
-          onChange={(e) => { setClientId(e.target.value ? Number(e.target.value) : undefined); setPage(1) }}
+          onChange={(e) => setParam('client', e.target.value || undefined)}
           aria-label="Фильтр по клиенту"
           className="text-sm outline-none px-3 w-full sm:w-auto"
           style={selectStyle}
@@ -417,7 +443,7 @@ export default function OrdersPage() {
         {canFilterByManager && (
           <select
             value={managerId ?? ''}
-            onChange={(e) => { setManagerId(e.target.value ? Number(e.target.value) : undefined); setPage(1) }}
+            onChange={(e) => setParam('manager', e.target.value || undefined)}
             aria-label="Фильтр по работнику"
             className="text-sm outline-none px-3 w-full sm:w-auto"
             style={selectStyle}
@@ -434,7 +460,7 @@ export default function OrdersPage() {
 
         <select
           value={calculatedFilter}
-          onChange={(e) => { setCalculatedFilter(e.target.value as CalculatedFilter); setPage(1) }}
+          onChange={(e) => setParam('calc', e.target.value === 'all' ? undefined : e.target.value)}
           aria-label="Фильтр по расчёту"
           className="text-sm outline-none px-3 w-full sm:w-auto"
           style={selectStyle}

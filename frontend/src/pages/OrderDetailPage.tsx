@@ -39,6 +39,12 @@ const TABS: { key: TabKey; label: string }[] = [
 // Only a completed order can be calculated, so the tab exists only then.
 const COMPLETED_TABS: { key: TabKey; label: string }[] = [...TABS, { key: 'calculation', label: 'Расчёт' }]
 
+/** Адрес списка заказов с теми фильтрами, что были выбраны перед открытием заказа. */
+function ordersListUrl(): string {
+  const saved = sessionStorage.getItem('ibra_orders_list_params')
+  return saved ? `/?${saved}` : '/'
+}
+
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -80,7 +86,7 @@ export default function OrderDetailPage() {
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteOrder(orderId),
-    onSuccess: () => navigate('/'),
+    onSuccess: () => navigate(ordersListUrl()),
   })
 
   const addFileMutation = useMutation({
@@ -157,7 +163,7 @@ export default function OrderDetailPage() {
     return (
       <div className="p-4 sm:p-6">
         <ErrorState message="Не удалось загрузить заказ" onRetry={() => refetch()} />
-        <button onClick={() => navigate('/')} className="mt-3 text-sm cursor-pointer" style={{ color: 'var(--color-primary)' }}>
+        <button onClick={() => navigate(ordersListUrl())} className="mt-3 text-sm cursor-pointer" style={{ color: 'var(--color-primary)' }}>
           ← Назад к заказам
         </button>
       </div>
@@ -177,7 +183,7 @@ export default function OrderDetailPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <button onClick={() => navigate('/')} className="text-sm mb-4 cursor-pointer" style={{ color: 'var(--color-primary)' }}>
+      <button onClick={() => navigate(ordersListUrl())} className="text-sm mb-4 cursor-pointer" style={{ color: 'var(--color-primary)' }}>
         ← Назад к заказам
       </button>
 
