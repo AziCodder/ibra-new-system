@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -208,17 +208,18 @@ function PaymentProgress({ order }: { order: Order }) {
 }
 
 function OrderCard({ order }: { order: Order }) {
-  const navigate = useNavigate()
   const badge = STATUS_BADGE[order.status]
   const date = new Date(order.created_at).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' })
 
   return (
     // h-full + grid-auto-rows: 1fr у сетки => все карточки одной высоты
     // независимо от длины описания и вида блока оплаты.
-    <div
-      onClick={() => navigate(`/orders/${order.id}`)}
-      className="rounded-[10px] p-4 flex flex-col gap-3 transition-transform cursor-pointer h-full"
-      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-card-border)', boxShadow: 'var(--shadow-card)' }}
+    // Настоящая ссылка: правая кнопка даёт «Открыть в новой вкладке», работают Ctrl/средняя кнопка.
+    <Link
+      to={`/orders/${order.id}`}
+      draggable={false}
+      className="rounded-[10px] p-4 flex flex-col gap-3 transition-transform cursor-pointer h-full no-underline"
+      style={{ color: 'inherit', background: 'var(--color-surface)', border: '1px solid var(--color-card-border)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-base font-extrabold truncate" style={{ color: 'var(--color-primary)' }}>{order.number}</span>
@@ -249,7 +250,7 @@ function OrderCard({ order }: { order: Order }) {
           <PaymentProgress order={order} />
         </div>
       </div>
-    </div>
+    </Link>
   )
 }
 
